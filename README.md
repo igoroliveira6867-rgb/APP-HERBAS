@@ -18,7 +18,7 @@ Excel/CSV**. A equipe toda usa os **mesmos dados**, com login e níveis de acess
 |---|---|
 | Administrador | tudo, inclusive liberar, mudar e tirar acessos |
 | Editor | lançar e editar obras, pessoas, vínculos, presenças e lançamentos |
-| Só consulta | ver, baixar planilhas e gerar recibos |
+| Só consulta | só o painel de **Presenças**: calendário de cada pessoa no mês, por obra, com dia inteiro em verde, meio período em amarelo e falta em vermelho (sem valores) |
 
 ## Primeira configuração
 

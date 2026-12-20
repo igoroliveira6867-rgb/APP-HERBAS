@@ -119,7 +119,7 @@ const S = { config: { ...CFG_PADRAO }, obras: {}, pessoas: {}, vinculos: {} };
 let REV = 0;
 const mudou = () => { REV++; };
 const UI = {
-  tab: 'obras', obraId: '', comp: compHoje(), filtroMod: 'todos', cad: 'obras', cadQ: '', ext: 'lanc',
+  tab: 'obras', obraId: '', comp: compHoje(), filtroMod: 'todos', cad: 'obras', cadQ: '', ext: 'lanc', presObra: '', presQ: '',
   f: { obra: '', pessoa: '', mod: '', per: 'comp', de: '', ate: '', q: '' },
   sort: {}, plan: { escopo: 'comp', obra: '' }, abertos: {}, chamadaAberta: true, chamada: '', fechados: {}, share: false,
   acesso: 'entrar', acEmail: '', acMsg: '', atualizando: false
@@ -268,7 +268,7 @@ const FBCFG = (() => {
 })();
 const COLS = ['obras', 'pessoas', 'vinculos'];
 const PAPEIS = { admin: 'Administrador', editor: 'Editor', leitor: 'Só consulta' };
-const PAPEIS_DESC = { admin: 'lança, edita e libera pessoas', editor: 'lança e edita', leitor: 'só vê, baixa planilhas e gera recibos' };
+const PAPEIS_DESC = { admin: 'lança, edita e libera pessoas', editor: 'lança e edita', leitor: 'vê só o painel de presenças' };
 const Store = {
   fase: 'iniciando', // iniciando · semconfig · erro · entrar · verificar · conectando · pendente · semregras · semdb · ok
   erroMsg: '', auth: null, db: null, user: null, email: '', nome: '', papel: '',
@@ -283,6 +283,9 @@ const REMOTO = new Map(); // o que chegou da nuvem enquanto havia alteração lo
 let RESTAURAR = null;     // modal a reabrir depois de recarregar a página
 
 const souAdmin = () => Store.papel === 'admin';
+// "Só consulta" vê só o painel de presenças (aba Presenças) e a Config com a conta.
+const soConsulta = () => Store.papel === 'leitor';
+const ABAS_CONSULTA = ['presencas', 'config'];
 function podeEditar() {
   if (Store.fase !== 'ok' || !Store.carregado) { toast('Aguarde: carregando os dados…'); return false; }
   if (Store.papel === 'leitor') { toast('Seu acesso é só de consulta.'); return false; }
@@ -843,7 +846,7 @@ function renderAvisos() {
   if (Store.atualizacao) add('versao', 'Há uma versão nova do app pronta para usar.', 'Versão nova do app.', 'Atualizar', 'atualizar-app', { info: true, fixo: true });
   if (Store.fase === 'ok') {
     if (!Store.online) add('offline', 'Sem internet: pode continuar lançando. Tudo fica salvo neste aparelho e vai para a nuvem quando a conexão voltar.', 'Sem internet: segue salvando no aparelho.', '', '', { info: true });
-    if (Store.papel === 'leitor') add('leitor', 'Seu acesso é só de consulta: dá para ver, baixar planilhas e gerar recibos, mas não alterar os dados.', 'Acesso só de consulta.', '', '', { info: true });
+    if (Store.papel === 'leitor') add('leitor', 'Seu acesso é só de consulta: você vê o calendário de presenças da equipe, sem alterar nada.', 'Acesso só de consulta.', '', '', { info: true });
     if (Store.somenteLeitura || Store.erroGrav === 'permissao') add('ro', 'O Firebase recusou a última alteração por falta de permissão. Seu acesso pode ter mudado: fale com o administrador.', 'Sem permissão para salvar.', '', '');
     else if (Store.erroGrav === 'cota') add('cota', 'O limite diário do plano gratuito do Firebase foi atingido. Alterações podem não ter sido salvas; tente de novo mais tarde e faça um backup.', 'Limite diário do Firebase atingido.', 'Fazer backup', 'bk-exportar');
     else if (Store.erroGrav) add('grav', 'Não foi possível salvar a última alteração na nuvem. Confira a conexão e tente de novo; se continuar, faça um backup.', 'Falha ao salvar a última alteração.', 'Fazer backup', 'bk-exportar');
@@ -986,7 +989,7 @@ function equipeHTML() {
   const form = admin ? `<form data-form="membro" class="eq-form" novalidate>
       <h3>Liberar uma pessoa</h3>
       <div class="row2"><label class="fld"><span>E-mail da pessoa</span><input type="email" name="email" id="eq-email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="nome@exemplo.com" required></label>
-      <label class="fld"><span>Acesso</span><select name="papel" id="eq-papel"><option value="editor">Editor: lança e edita</option><option value="leitor">Só consulta: vê e baixa</option><option value="admin">Administrador: tudo e libera pessoas</option></select></label></div>
+      <label class="fld"><span>Acesso</span><select name="papel" id="eq-papel"><option value="editor">Editor: lança e edita</option><option value="leitor">Só consulta: vê só as presenças</option><option value="admin">Administrador: tudo e libera pessoas</option></select></label></div>
       <p class="err-msg" id="eq-err" role="alert"></p>
       <button type="submit" class="btn pri">${ic('plus')} Liberar acesso</button>
       <p class="small muted" style="margin-top:10px">Depois de liberar, mande o link do app. A pessoa toca em “Criar conta” com esse mesmo e-mail e confirma pelo link que chega no e-mail.</p>
@@ -1083,9 +1086,12 @@ function registrarSW() {
 
 let compsHtml = '';
 function renderShell() {
+  const consulta = soConsulta();
   for (const b of $$('.tabs [data-tab]')) {
     const ativo = b.dataset.tab === UI.tab || (UI.tab === 'obra' && b.dataset.tab === 'obras');
     b.setAttribute('aria-current', ativo ? 'page' : 'false');
+    // Só consulta: abas Presenças e Config. Os outros: as abas de sempre (Presenças fica em #presencas).
+    b.hidden = consulta ? !ABAS_CONSULTA.includes(b.dataset.tab) : b.dataset.tab === 'presencas';
   }
   const sel = $('#comp-sel');
   const h = compsOpcoes().map(c => `<option value="${c}">${fmtComp(c)}</option>`).join('');
@@ -1129,10 +1135,15 @@ function render() {
     if (el) try { el.focus({ preventScroll: true }); } catch (e) { /* ignora */ }
     return;
   }
+  if (soConsulta() && !ABAS_CONSULTA.includes(UI.tab)) {
+    UI.tab = 'presencas';
+    try { if (location.hash && location.hash !== '#presencas') history.replaceState(null, '', '#presencas'); } catch (e) { /* ignora */ }
+  }
   renderShell();
   let h;
   try {
     switch (UI.tab) {
+      case 'presencas': h = vPresencas(); break;
       case 'obra': h = vObra(UI.obraId); break;
       case 'cadastros': h = vCadastros(); break;
       case 'extrato': h = vExtrato(); break;
@@ -1603,6 +1614,12 @@ function armazenamentoHTML() {
 }
 function vConfig() {
   const adm = souAdmin();
+  // Só consulta: conta, instalação e situação da conexão. Nada de equipe, empresa, backup ou valores.
+  if (soConsulta()) return `<div class="wrap pt"><h1 class="pg">Configurações</h1>
+    ${contaHTML()}
+    ${instalarHTML()}
+    <section class="card"><h2>Conexão</h2><p><strong>${esc(textoStatus()[0])}</strong></p><p class="muted small">As presenças chegam da nuvem sozinhas, assim que alguém da equipe marca. Sem internet, o app mostra a última cópia guardada neste aparelho.</p></section>
+  </div>`;
   return `<div class="wrap pt"><h1 class="pg">Configurações</h1>
     ${contaHTML()}
     ${equipeHTML()}
@@ -1624,6 +1641,78 @@ function vConfig() {
         <li>Mensalistas que atendem várias obras: use a obra “Equipe Fixa / Geral”.</li>
       </ul></section>
   </div>`;
+}
+
+/* ============================================================
+   Painel de presenças (aba Presenças: a tela de quem é "Só consulta")
+   Só leitura: calendário colorido de cada pessoa no mês, por obra, sem valores.
+   ============================================================ */
+const PRES_COR = { '1': ['v1', 'dia inteiro'], '0.5': ['v05', 'meio período'], '0': ['v0', 'falta'] };
+function presVincs() {
+  const q = norm(UI.presQ);
+  return vincsDaComp(UI.comp)
+    .filter(v => !UI.presObra || v.obraId === UI.presObra)
+    .filter(v => !q || norm(nomePessoa(v.pessoaId)).includes(q) || norm(v.funcao).includes(q));
+}
+function vPresencas() {
+  if (!Store.carregado && !temDados()) return vCarregando();
+  const doMes = vincsDaComp(UI.comp);
+  const obrasMes = obrasOrdenadas().filter(o => doMes.some(v => v.obraId === o.id));
+  if (UI.presObra && !obrasMes.some(o => o.id === UI.presObra)) UI.presObra = '';
+  const opc = [`<option value="">Todas as obras (${obrasMes.length})</option>`, ...obrasMes.map(o => `<option value="${esc(o.id)}"${UI.presObra === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`)].join('');
+  return `<div class="wrap pt pres-painel"><h1 class="pg">Presenças <span class="muted pres-mes">${esc(compLongo(UI.comp))}</span></h1>
+    ${doMes.length ? `<div class="pres-tools">
+      <label class="fld"><span>Obra</span><select id="pres-obra" data-ch="pres-obra">${opc}</select></label>
+      <label class="fld"><span>Pessoa</span><input class="inp" type="search" id="pres-q" data-in="presq" value="${esc(UI.presQ)}" placeholder="Buscar pelo nome" autocomplete="off"></label>
+    </div>
+    <div class="legend legend-p small" aria-label="Legenda das cores"><span><i class="lg v1"></i>Dia inteiro</span><span><i class="lg v05"></i>Meio período</span><span><i class="lg v0"></i>Falta</span><span><i class="lg"></i>Sem registro</span><span><i class="lg ob"></i>Com observação</span></div>
+    <div id="pres-res">${presResHTML()}</div>`
+    : `<div class="card empty"><p><strong>Nenhuma presença em ${fmtComp(UI.comp)}.</strong></p><p class="muted small">Ninguém foi colocado em obra neste mês. Use o mês no topo da tela para ver outro mês.</p></div>`}
+  </div>`;
+}
+function presResHTML() {
+  const vs = presVincs();
+  if (!vs.length) return `<div class="card empty"><p>Ninguém encontrado com esse filtro em ${fmtComp(UI.comp)}.</p></div>`;
+  let inteiros = 0, meios = 0, faltas = 0;
+  for (const v of vs) { const c = calc(v); inteiros += c.inteiros; meios += c.meios; faltas += c.faltas; }
+  const pessoas = new Set(vs.map(v => v.pessoaId)).size;
+  const dias = inteiros + meios * 0.5;
+  const tile = (cls, rot, val) => `<div class="pres-tile ${cls}"><span>${rot}</span><strong class="num">${val}</strong></div>`;
+  const grupos = obrasOrdenadas().map(o => [o, vs.filter(v => v.obraId === o.id).sort(porNomePessoa)]).filter(([, l]) => l.length);
+  const soltos = vs.filter(v => !S.obras[v.obraId]).sort(porNomePessoa);
+  if (soltos.length) grupos.push([{ id: '', nome: '(obra removida)' }, soltos]);
+  return `<div class="pres-resumo">
+      ${tile('', plural(pessoas, 'Pessoa', 'Pessoas'), pessoas)}${tile('', 'Dias trabalhados', numBR(dias))}
+      ${tile('v1', 'Dias inteiros', inteiros)}${tile('v05', 'Meios períodos', meios)}${tile('v0', 'Faltas', faltas)}
+    </div>
+    ${grupos.map(([o, l]) => `<section class="pres-obra" aria-label="${esc(o.nome)}"><h2>${esc(o.nome)}</h2><div class="pres-grid">${l.map(presCartaoHTML).join('')}</div></section>`).join('')}`;
+}
+function presCartaoHTML(v) {
+  const c = calc(v);
+  const pe = S.pessoas[v.pessoaId] || {};
+  const nome = pe.nome || '(pessoa removida)';
+  const comObs = c.pres.filter(x => x.obs);
+  return `<article class="card pres-card" data-pres-v="${esc(v.id)}">
+    <header><h3>${esc(nome)}</h3>${v.funcao || pe.funcao ? `<p class="muted small">${esc(v.funcao || pe.funcao)}</p>` : ''}</header>
+    <p class="pres-cont"><strong class="num">${numBR(c.dias)} ${plural(c.dias, 'dia', 'dias')}</strong> <span class="muted small">${c.inteiros} ${plural(c.inteiros, 'inteiro', 'inteiros')} · ${c.meios} ${plural(c.meios, 'meio', 'meios')} · ${c.faltas} ${plural(c.faltas, 'falta', 'faltas')}</span></p>
+    ${calLeituraHTML(v, nome)}
+    ${comObs.length ? `<ul class="obs-list small" aria-label="Observações">${comObs.map(x => `<li><strong>${fmtDM(x.data)}</strong> (${DOW_C[dow(x.data)]}) · ${TURNO[String(x.p)]} — ${esc(x.obs)}</li>`).join('')}</ul>` : ''}
+    ${c.pres.length ? '' : '<p class="muted small">Nenhum dia marcado ainda neste mês.</p>'}
+  </article>`;
+}
+function calLeituraHTML(v, nome) {
+  const n = diasNoMes(v.comp), first = dow(v.comp + '-01'), hj = hoje();
+  let h = DOW_1.map(d => `<span class="dow" aria-hidden="true">${d}</span>`).join('');
+  for (let i = 0; i < first; i++) h += '<span aria-hidden="true"></span>';
+  for (let d = 1; d <= n; d++) {
+    const s = v.comp + '-' + pad(d);
+    const e = (v.presencas || {})[s];
+    const cor = e ? PRES_COR[String(e.p)] : null;
+    const cls = ['pday', cor ? cor[0] : '', e && e.obs ? 'obs' : '', s === hj ? 'today' : '', dow(s) === 0 ? 'sun' : ''].filter(Boolean).join(' ');
+    const txt = `${cor ? cor[1] : 'sem registro'}${e && e.obs ? ' — ' + e.obs : ''}`;
+    h += `<span class="${cls}" data-d="${s}" title="${esc(fmtDM(s) + ': ' + txt)}">${d}<span class="sr">, ${esc(txt)}</span></span>`;
+  }
+  return `<div class="cal pcal" role="group" aria-label="${esc(`Presenças de ${nome} em ${compLongo(v.comp)}`)}">${h}</div>`;
 }
 
 /* ============================================================
@@ -2587,21 +2676,21 @@ const backupTexto = () => JSON.stringify(dadosParaBackup(), null, 2);
 function exportarBackup() { const t = backupTexto(); entregarArquivo(nomeArq('backup', 'json'), t, MIME.json, t); }
 
 /* ============================================================
-   Navegação (rotas no #hash: obras, cadastros, extrato, config, obra-<id>)
+   Navegação (rotas no #hash: obras, cadastros, extrato, config, presencas, obra-<id>)
    ============================================================ */
 let hashIgnorar = null;
 function ir(tab, id) {
   UI.tab = tab;
   if (tab === 'obra') UI.obraId = id;
   render();
-  const h = tab === 'obra' ? 'obra-' + id : tab;
+  const h = UI.tab === 'obra' ? 'obra-' + UI.obraId : UI.tab; // render() pode ter trocado a aba (só consulta)
   try { if (location.hash.slice(1) !== h) { hashIgnorar = h; location.hash = h; } } catch (e) { /* ignora */ }
 }
 function rotear() {
   let h = '';
   try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
   if (h.startsWith('obra-') && h.length > 5) { UI.tab = 'obra'; UI.obraId = h.slice(5); }
-  else if (['obras', 'cadastros', 'extrato', 'config'].includes(h)) UI.tab = h;
+  else if (['obras', 'cadastros', 'extrato', 'config', 'presencas'].includes(h)) UI.tab = h;
 }
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
@@ -2762,6 +2851,7 @@ const CH = {
     agendarRender();
   },
   'cham-data': el => { if (ehData(el.value)) { UI.chamada = el.value; renderManter(); } },
+  'pres-obra': el => { UI.presObra = el.value; renderManter(); },
   'f': el => { UI.f[el.dataset.k] = el.value; if (el.dataset.k === 'per') renderManter(); else atualizarExtrato(); },
   'plan': el => { UI.plan[el.dataset.k] = el.value; },
   'share': el => { UI.share = el.checked; },
@@ -2779,7 +2869,8 @@ function debounce(fn, ms) { let t = 0; return (...a) => { clearTimeout(t); t = s
 function atualizarExtrato() { const r = $('#ext-res'); if (r) r.innerHTML = UI.ext === 'dias' ? extDias() : extLanc(); }
 const IN = {
   'fq': debounce(el => { UI.f.q = el.value; atualizarExtrato(); }, 150),
-  'cadq': debounce(el => { UI.cadQ = el.value; const r = $('#cad-res'); if (r) r.innerHTML = UI.cad === 'pessoas' ? cadPessoasTabela() : cadObrasTabela(); }, 150)
+  'cadq': debounce(el => { UI.cadQ = el.value; const r = $('#cad-res'); if (r) r.innerHTML = UI.cad === 'pessoas' ? cadPessoasTabela() : cadObrasTabela(); }, 150),
+  'presq': debounce(el => { UI.presQ = el.value; const r = $('#pres-res'); if (r) r.innerHTML = presResHTML(); }, 150)
 };
 
 document.addEventListener('click', e => {
@@ -2843,14 +2934,14 @@ document.addEventListener('focusout', e => {
 function snapshot() {
   const m = MODAIS.slice().reverse().find(x => x.kind);
   return {
-    ui: { tab: UI.tab, obraId: UI.obraId, comp: UI.comp, filtroMod: UI.filtroMod, cad: UI.cad, cadQ: UI.cadQ, ext: UI.ext, f: UI.f, plan: UI.plan, abertos: UI.abertos, chamadaAberta: UI.chamadaAberta, chamada: UI.chamada, sort: UI.sort },
+    ui: { tab: UI.tab, obraId: UI.obraId, comp: UI.comp, filtroMod: UI.filtroMod, cad: UI.cad, cadQ: UI.cadQ, ext: UI.ext, presObra: UI.presObra, presQ: UI.presQ, f: UI.f, plan: UI.plan, abertos: UI.abertos, chamadaAberta: UI.chamadaAberta, chamada: UI.chamada, sort: UI.sort },
     modal: m ? { kind: m.kind, args: m.args, estado: m.estado } : null,
     sujos: { ...VSUJO }
   };
 }
 function restaurarUI(u) {
   if (!u || typeof u !== 'object') return;
-  for (const k of ['tab', 'obraId', 'filtroMod', 'cad', 'cadQ', 'ext', 'chamada']) if (typeof u[k] === 'string') UI[k] = u[k];
+  for (const k of ['tab', 'obraId', 'filtroMod', 'cad', 'cadQ', 'ext', 'chamada', 'presObra', 'presQ']) if (typeof u[k] === 'string') UI[k] = u[k];
   if (ehComp(u.comp)) UI.comp = u.comp;
   if (u.f && typeof u.f === 'object') UI.f = { ...UI.f, ...u.f };
   if (u.plan && typeof u.plan === 'object') UI.plan = { ...UI.plan, ...u.plan };

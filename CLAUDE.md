@@ -53,7 +53,7 @@ constantes → utilidades (`esc`, `parseNum`, `brl`, `r2`) → datas (sempre tex
 competência `AAAA-MM`, nunca `Date` em UTC) → estado `S` (config, obras, pessoas, vinculos) e `UI`
 → cálculos (`calcular`/`calc`, memo por `REV`; `mudou()` invalida) → **armazenamento Firebase**
 → **login e acesso** → backup (`normalizarBackup`, `limparVinculo`) → exemplo → telas
-(`render`, `vHome`, `vObra`, `vCadastros`, `vExtrato`, `vConfig`, `vAcesso`) → modais (`abrirObra`,
+(`render`, `vHome`, `vObra`, `vCadastros`, `vExtrato`, `vConfig`, `vPresencas`, `vAcesso`) → modais (`abrirObra`,
 `abrirPessoa`, `abrirVinc`, `abrirLanc`, `abrirRecibo`…) → planilhas (CSV PT-BR e XLSX) → entrega de
 arquivos → navegação por `#hash` → presenças → ações → início.
 
@@ -93,6 +93,10 @@ Regras de código:
 
 - Firebase Auth e-mail/senha; só vale com e-mail confirmado (`email_verified` nas regras).
 - Papéis em `membros/{email}`: `admin` (tudo + equipe), `editor` (lança e edita), `leitor` (só consulta).
+- `leitor` vê só as abas Presenças (`vPresencas`: calendário colorido por pessoa e obra, sem valores) e
+  Config enxuta (conta, instalar, conexão). `render()` manda qualquer outra aba para `presencas`
+  (`soConsulta()`, `ABAS_CONSULTA`). Admin e editor abrem o mesmo painel por `#presencas`.
+  Isso é só na tela: as regras deixam o `leitor` ler os vínculos inteiros (com valores e lançamentos).
 - Dono: o e-mail em `emailDono()` nas regras. No primeiro acesso ele vira admin por `runTransaction`
   (`tentarComoDono`). Os outros ficam em "Acesso aguardando liberação" até um admin liberar o e-mail
   em Config › Equipe; o app entra sozinho quando o cadastro aparece (`vigiarMembro`).
