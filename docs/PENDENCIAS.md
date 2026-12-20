@@ -9,9 +9,8 @@
 - [x] E-mail do dono em `firebase/firestore.rules`.
 - [x] Login por e-mail/senha ligado e `igoroliveira6867-rgb.github.io` nos domínios autorizados.
 - [x] Firestore criado (modo produção) e `firebase/firestore.rules` publicado pelo console.
-- [ ] Primeiro acesso da dona (mariaherbas60@gmail.com) no celular: criar a conta, confirmar o e-mail e
-      conferir que entra como Administrador. Se aparecer "Sem acesso aos dados", as regras publicadas não
-      são as deste repositório: cole de novo em Firestore Database › Regras › Publicar.
+- [x] Primeiro acesso da dona (mariaherbas60@gmail.com) no celular: conta criada, e-mail confirmado e
+      entrada como Administrador (20/12/2026). Isso confirma que as regras publicadas estão valendo.
 - [ ] Liberar a equipe em Config › Equipe e instalar o app na tela inicial dos celulares.
 - [ ] Teste real: dono cria a conta e confirma o e-mail; libera um editor; os dois lançam no mesmo vínculo
       ao mesmo tempo, um deles sem internet; conferir que tudo se junta.
@@ -32,7 +31,8 @@ Passo a passo em `docs/CONFIGURAR.md`.
 - Ações que mexem nos dados de todos (exemplo, importar backup, apagar tudo) só para administradores.
 - Testes com Firebase simulado: 20 conferências em `tests/cenario.py` (4 pessoas ao mesmo tempo, uma sem
   internet), `tests/extra.py` (login e sair) e `tests/sdk-real.py` (SDK real e reabrir sem internet).
-  Ainda não testado num projeto Firebase de verdade.
+  No projeto Firebase de verdade (`app-herbas`), já testado: criar a conta da dona e entrar como
+  Administrador. Falta o teste com a equipe (ver acima).
 
 ## Ideias e melhorias (não começar sem combinar)
 
