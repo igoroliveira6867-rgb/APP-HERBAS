@@ -30,6 +30,8 @@ Passo a passo em `docs/CONFIGURAR.md`.
 - Painel de Presenças para a "Só consulta" (20/12/2026): a pessoa vê só o calendário de cada um no mês,
   por obra, com verde (dia inteiro), amarelo (meio período) e vermelho (falta), filtro por obra e busca
   pelo nome, sem valores e sem botões de editar.
+  Decisão da dona: basta esconder os valores na tela. As regras continuam deixando a "Só consulta" ler
+  os vínculos inteiros, e isso não precisa mudar.
 - "Lançado por" em cada vale, desconto e pagamento (tela, extrato, planilhas).
 - Ações que mexem nos dados de todos (exemplo, importar backup, apagar tudo) só para administradores.
 - Testes com Firebase simulado: 20 conferências em `tests/cenario.py` (4 pessoas ao mesmo tempo, uma sem
@@ -39,10 +41,6 @@ Passo a passo em `docs/CONFIGURAR.md`.
 
 ## Ideias e melhorias (não começar sem combinar)
 
-- Se a "Só consulta" não puder ver valores nem tecnicamente: hoje o painel esconde os valores só na tela,
-  mas as regras deixam ler os vínculos inteiros. Para fechar de verdade, as presenças teriam de ir para
-  documentos próprios (ex.: `presencas/{vinculo}`) e as regras liberariam ao `leitor` só esses. Mexe na
-  camada de armazenamento: pede teste em celular de verdade.
 - Botão "Presenças" no menu também para administradores e editores (hoje abrem por `#presencas`).
 - Recibo em PDF para imprimir e assinar, além do texto do WhatsApp.
 - Foto do comprovante de pagamento (Firebase Storage), com limite de tamanho.
