@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+*.pyc
+.firebase/
+firebase-debug.log
+firestore-debug.log
+.DS_Store
+Thumbs.db
+# backups exportados do app têm dados da empresa: nunca no repositório
+*backup*.json
+herbas-diarias-*.xlsx
+herbas-diarias-*.csv

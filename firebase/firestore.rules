@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// Regras do Firestore do Herbas diárias.
+// Publique com: npx firebase-tools deploy --only firestore:rules
+// (ou cole tudo isto em: console do Firebase › Firestore Database › Regras › Publicar).
+//
+// ANTES DE PUBLICAR: troque seu-email@exemplo.com (linha abaixo) pelo e-mail
+// do dono do app, tudo em letras minúsculas. Esse e-mail vira administrador
+// no primeiro acesso. As outras pessoas entram só depois que um administrador
+// liberar o e-mail delas em Config › Equipe, dentro do app.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function emailDono() { return 'seu-email@exemplo.com'; }
+
+    // Só contas com e-mail confirmado.
+    function logado() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function meuEmail() { return request.auth.token.email.lower(); }
+    function caminhoMembro() { return /databases/$(database)/documents/membros/$(meuEmail()); }
+    function dono() { return logado() && meuEmail() == emailDono(); }
+    function membro() { return logado() && exists(caminhoMembro()); }
+    function papel() { return get(caminhoMembro()).data.papel; }
+    function admin() { return dono() || (membro() && papel() == 'admin'); }
+    function editor() { return admin() || (membro() && papel() == 'editor'); }
+    function leitor() { return admin() || membro(); }
+
+    // Equipe: cada um lê o próprio cadastro (para saber se foi liberado);
+    // quem é da equipe vê a lista; só administradores liberam, mudam e tiram acessos.
+    // Cada pessoa só pode atualizar o próprio nome e a data do último acesso.
+    match /membros/{em} {
+      allow read: if logado() && (em == meuEmail() || leitor());
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (logado() && em == meuEmail()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'ultimoAcesso']));
+    }
+
+    // Dados do app: toda a equipe lê; administradores e editores alteram.
+    match /config/{doc} {
+      allow read: if leitor();
+      allow write: if editor();
+    }
+    match /obras/{id} {
+      allow read: if leitor();
+      allow write: if editor();
+    }
+    match /pessoas/{id} {
+      allow read: if leitor();
+      allow write: if editor();
+    }
+    match /vinculos/{id} {
+      allow read: if leitor();
+      allow write: if editor();
+    }
+  }
+}

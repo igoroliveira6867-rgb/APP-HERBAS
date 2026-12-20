@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Herbas diárias</title>
+<meta name="description" content="Controle de diárias, salários e produção por obra, com calendário de presenças, vales, recibo para WhatsApp e planilhas. Dados compartilhados pela equipe.">
+<meta name="theme-color" content="#06222e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Herbas">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/space-grotesk-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script defer src="vendor/firebase.js"></script>
+<script defer src="firebase-config.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#dff1f7"/><path d="M7 20.5a9 9 0 0 1 18 0z" fill="#06222e"/><rect x="5" y="20.5" width="22" height="3.6" rx="1.8" fill="#ff2e7e"/><rect x="14.6" y="9" width="2.8" height="7" rx="1.2" fill="#dff1f7"/></svg>
+      <span class="bname">Herbas diárias</span>
+      <button class="st-dot wait" id="st-dot" type="button" data-act="ir" data-tab="config" aria-label="Status do salvamento: iniciando" title="Iniciando…"></button>
+    </div>
+    <div class="compbar" role="group" aria-label="Competência (mês/ano)">
+      <button type="button" data-act="comp-mov" data-k="-1" aria-label="Mês anterior"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <select id="comp-sel" data-ch="comp" aria-label="Competência (mês/ano)"><option>—</option></select>
+      <button type="button" data-act="comp-mov" data-k="1" aria-label="Próximo mês"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
+    <nav class="tabs" aria-label="Navegação principal">
+      <button type="button" data-act="ir" data-tab="obras" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg><span>Obras</span></button>
+      <button type="button" data-act="ir" data-tab="cadastros"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Cadastros</span></button>
+      <button type="button" data-act="ir" data-tab="extrato"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Extrato</span></button>
+      <button type="button" data-act="ir" data-tab="config"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Config</span></button>
+    </nav>
+    <div class="side-foot">
+      <p id="st-txt">Iniciando…</p>
+      <p id="conta-txt" class="conta-txt"></p>
+    </div>
+  </aside>
+  <main>
+    <div id="avisos" aria-live="polite"></div>
+    <div id="view"><div class="wrap pt"><p class="muted">Carregando Herbas diárias…</p></div></div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="bk-file" accept=".json,application/json,text/plain" data-ch="bk-arquivo" hidden>
+<noscript><p style="padding:24px">Ative o JavaScript para usar o Herbas diárias.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "herbas-diarias",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herbas diárias: diárias, salários e produção por obra, em PWA com os dados compartilhados pela equipe no Firebase.",
+  "type": "module",
+  "scripts": {
+    "serve": "node scripts/servir.mjs 8080",
+    "sw": "node scripts/gerar-sw.mjs",
+    "vendor": "node scripts/build-vendor.mjs",
+    "test": "python tests/cenario.py && python tests/extra.py",
+    "test:sdk": "python tests/sdk-real.py",
+    "regras": "npx --yes firebase-tools deploy --only firestore:rules"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/space-grotesk": "5.3.1",
+    "esbuild": "0.28.2",
+    "firebase": "13.5.1",
+    "xlsx": "0.18.5"
+  }
+}

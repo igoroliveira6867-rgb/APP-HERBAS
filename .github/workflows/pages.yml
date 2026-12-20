@@ -1,0 +1,35 @@
+# Publica a pasta app/ no GitHub Pages a cada push na branch main.
+# Uma vez só: Settings › Pages › Source: "GitHub Actions".
+name: Publicar o app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Gerar o service worker (muda a versão a cada alteração do app)
+        run: node scripts/gerar-sw.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

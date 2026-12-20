@@ -1,0 +1,43 @@
+# Pendências e próximos passos
+
+## Para colocar no ar (fazer primeiro)
+
+- [ ] Criar o projeto no Firebase, registrar o app da Web e colar a configuração em `app/firebase-config.js`.
+- [ ] Ligar o login por e-mail/senha (Authentication).
+- [ ] Criar o Firestore em `southamerica-east1` e publicar `firebase/firestore.rules` com o e-mail do dono.
+- [x] Código no repositório `igoroliveira6867-rgb/APP-HERBAS` (20/12/2026), testes do simulador passando.
+- [ ] Deixar o repositório público, ativar o Pages com origem "GitHub Actions", levar o código para a `main`
+      e conferir a primeira publicação em https://igoroliveira6867-rgb.github.io/APP-HERBAS/.
+- [ ] Adicionar `igoroliveira6867-rgb.github.io` em Authentication › Domínios autorizados.
+- [ ] Teste real: dono cria a conta e confirma o e-mail; libera um editor; os dois lançam no mesmo vínculo
+      ao mesmo tempo, um deles sem internet; conferir que tudo se junta.
+- [ ] Importar o backup da versão do Claude, se houver dados lá.
+
+Passo a passo em `docs/CONFIGURAR.md`.
+
+## O que já foi feito (dez/2026)
+
+- Conversão do artifact do Claude (`referencia/`) para PWA: manifest, service worker com aviso de versão
+  nova, ícones, fontes locais, instalação no Android/iPhone/computador, downloads pela tela de compartilhar
+  no iPhone.
+- Armazenamento trocado do banco do Claude pelo Firestore, com cópia offline e gravação só dos campos que
+  mudaram (dia do calendário, lançamento).
+- Login (entrar, criar conta, esqueci a senha, confirmar e-mail), tela de espera para quem não foi
+  liberado, tela Equipe com papéis (Administrador, Editor, Só consulta) e convite pelo WhatsApp.
+- "Lançado por" em cada vale, desconto e pagamento (tela, extrato, planilhas).
+- Ações que mexem nos dados de todos (exemplo, importar backup, apagar tudo) só para administradores.
+- Testes com Firebase simulado: 20 conferências em `tests/cenario.py` (4 pessoas ao mesmo tempo, uma sem
+  internet), `tests/extra.py` (login e sair) e `tests/sdk-real.py` (SDK real e reabrir sem internet).
+  Ainda não testado num projeto Firebase de verdade.
+
+## Ideias e melhorias (não começar sem combinar)
+
+- Esconder os botões de edição para quem é "Só consulta" (hoje aparecem e avisam ao tocar).
+- Recibo em PDF para imprimir e assinar, além do texto do WhatsApp.
+- Foto do comprovante de pagamento (Firebase Storage), com limite de tamanho.
+- Validação mínima do formato dos documentos nas regras do Firestore.
+- Firebase App Check, se aparecer uso indevido.
+- Dividir `app/app.js` em módulos ES (`<script type="module">`) se ficar grande demais, mantendo sem
+  etapa de build obrigatória.
+- Testes no simulador para gravações pendentes que sobrevivem a recarregar a página (o Firestore real
+  cobre isso, o simulador não).
