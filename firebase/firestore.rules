@@ -57,5 +57,16 @@ service cloud.firestore {
       allow read: if leitor();
       allow write: if editor();
     }
+
+    // Link das presenças: uma pessoa vê o próprio calendário sem entrar no app.
+    // O id do documento é um código longo e aleatório que só existe no link: qualquer um
+    // lê um documento pelo código, mas ninguém consegue listar os documentos.
+    // Tem só nome, obras e dias (sem valores). Administradores e editores mantêm atualizado.
+    match /publico/{codigo} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if editor() && codigo.size() >= 20;
+      allow delete: if editor();
+    }
   }
 }

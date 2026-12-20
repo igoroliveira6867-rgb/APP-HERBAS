@@ -241,6 +241,22 @@ legend{font-size:14px;font-weight:600;color:var(--muted);padding:0;margin-bottom
 .pday.v0::after{content:"F";position:absolute;top:0;right:4px;font-size:10px}
 .pday.obs::before{content:"";position:absolute;bottom:4px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .pday.today{outline:2px dashed var(--accent);outline-offset:1px}
+.pres-nome{margin-bottom:2px}
+.pres-mes-l{margin:0 0 14px;font:500 18px var(--fb)}
+/* Link das presenças (sem login) */
+.pub-top{display:flex;align-items:center;gap:10px;font:600 18px var(--fh);margin-bottom:14px}
+.pub-top .logo{width:32px;height:32px}
+.pub-nav{display:flex;align-items:center;gap:6px;margin:0 0 14px}
+.pub-nav select{flex:0 1 260px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font:600 16px var(--fh)}
+.pub-rodape{margin:18px 0 0}
+.pub-sair{margin-top:12px}
+/* Ficha da pessoa: link das presenças */
+.pe-link{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.pe-link h3{margin:0}
+.pe-url{background:var(--card2);border-radius:10px;padding:8px 12px;overflow-wrap:anywhere;font-family:ui-monospace,monospace;margin:0}
+/* Equipe: de quem são as presenças que a conta "Só consulta" vê */
+.eq-pes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;color:var(--muted)}
+.eq-pes select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 10px;font-size:15px;max-width:100%}
 .plist,.llist,.clist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .plist li{display:grid;grid-template-columns:76px minmax(0,150px) minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .plist .pd{font:600 15px var(--fh)}.plist .pd small{font:500 13px var(--fb);color:var(--muted);display:block}

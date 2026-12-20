@@ -31,6 +31,8 @@ ligue só a primeira chave › Salvar. (Não existe comando simples na CLI para 
 3. Publique as regras:
    - CLI: `npx firebase-tools use --add` (escolha o projeto) e `npm run regras`
    - Ou cole o arquivo inteiro em Firestore Database › Regras › Publicar.
+   - Sempre que `firebase/firestore.rules` mudar no repositório, publique de novo. Em 20/12/2026 entrou
+     `publico/{codigo}` (link das presenças sem login): sem essa parte, o link não é criado e o app avisa.
 
 ## 4. Publicar no GitHub Pages
 
@@ -76,3 +78,5 @@ cadastrado, nada é cobrado: se um dia passar do limite, as gravações param at
 | Sem acesso aos dados (para o dono) | Regras não publicadas, ou e-mail nelas diferente do da conta (passo 3) |
 | Acesso aguardando liberação | Liberar o e-mail em Config › Equipe; para o dono, conferir o e-mail nas regras |
 | E-mail de confirmação não chegou | Olhar o Spam e tocar em "Reenviar e-mail" |
+| O link das presenças não pôde ser salvo | Publicar as regras de novo (passo 3), com a parte `publico/{codigo}` |
+| Falta ligar o seu acesso ao seu nome (Só consulta) | Config › Equipe › ao lado do e-mail, escolher em "Vê as presenças de" |

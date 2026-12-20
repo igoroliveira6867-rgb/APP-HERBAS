@@ -72,7 +72,14 @@ Regras de código:
 
 ## Dados no Firestore
 
-`config/empresa` · `obras/{id}` · `pessoas/{id}` · `vinculos/{id}` · `membros/{email}`
+`config/empresa` · `obras/{id}` · `pessoas/{id}` · `vinculos/{id}` · `membros/{email}` · `publico/{codigo}`
+
+- `publico/{codigo}`: link das presenças de uma pessoa, lido **sem login** (regras: `get` livre, `list` proibido).
+  O código (24 caracteres aleatórios, `novoToken()`) fica em `pessoas/{id}.link`; o link é `#ver-<nome>-<codigo>`.
+  Conteúdo: nome, empresa e, por mês, obra + função + presenças (sem valores). `sincronizarPublicos()` refaz e
+  grava se mudou, 1,5 s depois de cada gravação feita neste aparelho (só admin/editor). Pessoa excluída ou link
+  trocado/desativado → `apagarLinkAntigo()` apaga o documento velho. Sem as regras novas publicadas, o app avisa
+  uma vez e não insiste (`Store.pubSemRegra`).
 
 - Vínculo = pessoa + obra + mês (`comp`), com `presencas` (mapa por data `{p: 1|0.5|0, obs?, ig?}`) e
   lançamentos. **Na nuvem os lançamentos ficam no mapa `lanc.{id}`; no app, na lista `lancamentos`**
@@ -93,10 +100,14 @@ Regras de código:
 
 - Firebase Auth e-mail/senha; só vale com e-mail confirmado (`email_verified` nas regras).
 - Papéis em `membros/{email}`: `admin` (tudo + equipe), `editor` (lança e edita), `leitor` (só consulta).
-- `leitor` vê só as abas Presenças (`vPresencas`: calendário colorido por pessoa e obra, sem valores) e
-  Config enxuta (conta, instalar, conexão). `render()` manda qualquer outra aba para `presencas`
-  (`soConsulta()`, `ABAS_CONSULTA`). Admin e editor abrem o mesmo painel por `#presencas`.
-  Isso é só na tela: as regras deixam o `leitor` ler os vínculos inteiros (com valores e lançamentos).
+- `leitor` vê só as abas Presenças e Config enxuta (conta, instalar, conexão). `render()` manda qualquer outra
+  aba para `presencas` (`soConsulta()`, `ABAS_CONSULTA`). Na aba Presenças vê só a pessoa ligada à conta
+  (`membros/{email}.pessoaId`, escolhida pelo admin em Config › Equipe; `vMinhasPresencas`). Admin e editor
+  abrem o painel da equipe toda por `#presencas`. Isso é só na tela (decisão da dona): as regras deixam o
+  `leitor` ler os vínculos inteiros.
+- Link das presenças (`#ver-…`, `Store.fase = 'publico'`, `vPublico`): abre sem login, mesmo com alguém logado no
+  aparelho. Sem ninguém logado, o app lembra o código (`localStorage`), e o ícone da tela inicial abre as
+  presenças; "Sou da equipe" esquece o código e volta para a tela de entrar.
 - Dono: o e-mail em `emailDono()` nas regras. No primeiro acesso ele vira admin por `runTransaction`
   (`tentarComoDono`). Os outros ficam em "Acesso aguardando liberação" até um admin liberar o e-mail
   em Config › Equipe; o app entra sozinho quando o cadastro aparece (`vigiarMembro`).

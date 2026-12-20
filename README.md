@@ -18,7 +18,11 @@ Excel/CSV**. A equipe toda usa os **mesmos dados**, com login e níveis de acess
 |---|---|
 | Administrador | tudo, inclusive liberar, mudar e tirar acessos |
 | Editor | lançar e editar obras, pessoas, vínculos, presenças e lançamentos |
-| Só consulta | só o painel de **Presenças**: calendário de cada pessoa no mês, por obra, com dia inteiro em verde, meio período em amarelo e falta em vermelho (sem valores) |
+| Só consulta | só as **próprias presenças**: o calendário do mês, por obra, com dia inteiro em verde, meio período em amarelo e falta em vermelho (sem valores). O administrador escolhe de quem são as presenças em Config › Equipe |
+
+**Link das presenças:** em Cadastros › Pessoas › Editar, o administrador cria um link com o nome da pessoa
+e manda pelo WhatsApp. Quem abre o link vê o mesmo calendário, **sem precisar de conta** nem de ser
+liberado. Dá para desativar o link a qualquer momento.
 
 ## Primeira configuração
 

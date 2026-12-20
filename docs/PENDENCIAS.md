@@ -11,7 +11,9 @@
 - [x] Firestore criado (modo produção) e `firebase/firestore.rules` publicado pelo console.
 - [x] Primeiro acesso da dona (mariaherbas60@gmail.com) no celular: conta criada, e-mail confirmado e
       entrada como Administrador (20/12/2026). Isso confirma que as regras publicadas estão valendo.
+- [ ] Publicar de novo as regras do Firestore (entrou `publico/{codigo}`, para o link das presenças).
 - [ ] Liberar a equipe em Config › Equipe e instalar o app na tela inicial dos celulares.
+      Para cada "Só consulta", escolher em "Vê as presenças de" o nome da pessoa no cadastro.
 - [ ] Teste real: dono cria a conta e confirma o e-mail; libera um editor; os dois lançam no mesmo vínculo
       ao mesmo tempo, um deles sem internet; conferir que tudo se junta.
 - [ ] Importar o backup da versão do Claude, se houver dados lá.
@@ -27,9 +29,13 @@ Passo a passo em `docs/CONFIGURAR.md`.
   mudaram (dia do calendário, lançamento).
 - Login (entrar, criar conta, esqueci a senha, confirmar e-mail), tela de espera para quem não foi
   liberado, tela Equipe com papéis (Administrador, Editor, Só consulta) e convite pelo WhatsApp.
-- Painel de Presenças para a "Só consulta" (20/12/2026): a pessoa vê só o calendário de cada um no mês,
-  por obra, com verde (dia inteiro), amarelo (meio período) e vermelho (falta), filtro por obra e busca
-  pelo nome, sem valores e sem botões de editar.
+- Painel de Presenças para a "Só consulta" (20/12/2026): calendário do mês, por obra, com verde (dia
+  inteiro), amarelo (meio período) e vermelho (falta), sem valores e sem botões de editar. A pessoa vê só
+  as próprias presenças (o administrador liga a conta a um nome em Config › Equipe). Administradores e
+  editores veem a equipe toda em `#presencas`, com filtro por obra e busca pelo nome.
+- Link das presenças (20/12/2026): na ficha da pessoa, o administrador cria um link com o nome dela e manda
+  pelo WhatsApp; quem abre vê o calendário sem conta e sem ser liberado. Precisa das regras novas
+  (`publico/{codigo}`) publicadas no console.
   Decisão da dona: basta esconder os valores na tela. As regras continuam deixando a "Só consulta" ler
   os vínculos inteiros, e isso não precisa mudar.
 - "Lançado por" em cada vale, desconto e pagamento (tela, extrato, planilhas).

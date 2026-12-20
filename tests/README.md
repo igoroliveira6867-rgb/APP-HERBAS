@@ -18,7 +18,7 @@ com o caminho do executável.
 
 | Comando | O que confere |
 |---|---|
-| `python tests/cenario.py` | Dono vira admin; libera editor e só consulta; exemplo; editor e dono lançando no mesmo vínculo ao mesmo tempo; editor sem internet e tudo se juntando depois; só consulta vê só o painel de presenças (cores, filtro, sem valores) e não altera; pessoa não liberada espera e entra sozinha; tirar acesso; CSV e Excel; recibo |
+| `python tests/cenario.py` | Dono vira admin; libera editor e só consulta; exemplo; editor e dono lançando no mesmo vínculo ao mesmo tempo; editor sem internet e tudo se juntando depois; só consulta vê só as próprias presenças (cores, sem valores) e não altera; link das presenças sem login (cria, atualiza sozinho, lembra no aparelho, desativa); pessoa não liberada espera e entra sozinha; tirar acesso; CSV e Excel; recibo |
 | `python tests/extra.py` | Senha errada, esqueci a senha, senhas diferentes, e-mail não confirmado, dados da empresa, sair e entrar de novo |
 | `python tests/sdk-real.py` | SDK real do Firebase: tela "Falta configurar", tela de entrar com configuração inventada e app reabrindo sem internet pelo service worker |
 

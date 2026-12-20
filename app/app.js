@@ -268,13 +268,15 @@ const FBCFG = (() => {
 })();
 const COLS = ['obras', 'pessoas', 'vinculos'];
 const PAPEIS = { admin: 'Administrador', editor: 'Editor', leitor: 'Só consulta' };
-const PAPEIS_DESC = { admin: 'lança, edita e libera pessoas', editor: 'lança e edita', leitor: 'vê só o painel de presenças' };
+const PAPEIS_DESC = { admin: 'lança, edita e libera pessoas', editor: 'lança e edita', leitor: 'vê só as próprias presenças' };
 const Store = {
   fase: 'iniciando', // iniciando · semconfig · erro · entrar · verificar · conectando · pendente · semregras · semdb · ok
   erroMsg: '', auth: null, db: null, user: null, email: '', nome: '', papel: '',
   carregado: false, recebido: {}, nuvem: {}, cache: {}, online: navigator.onLine !== false,
   pend: 0, erroGrav: '', erroAssin: '', somenteLeitura: false, ultimoSalvo: 0,
-  unsubs: [], unsubMembro: null, membros: {}, tentouDono: false, instalar: null, atualizacao: null
+  unsubs: [], unsubMembro: null, membros: {}, tentouDono: false, instalar: null, atualizacao: null,
+  pessoaId: '',  // Só consulta: a pessoa do cadastro ligada a esta conta (membros/{email}.pessoaId)
+  pubToken: '', pub: null, pubPronto: false, pubErro: '', unsubPub: null, pubSemRegra: false // link público
 };
 const T = new Map();      // alterações deste aparelho esperando o envio, por documento
 const LOTE = new Set();   // documentos sendo gravados em lote (importação, exemplo)
@@ -283,7 +285,7 @@ const REMOTO = new Map(); // o que chegou da nuvem enquanto havia alteração lo
 let RESTAURAR = null;     // modal a reabrir depois de recarregar a página
 
 const souAdmin = () => Store.papel === 'admin';
-// "Só consulta" vê só o painel de presenças (aba Presenças) e a Config com a conta.
+// "Só consulta" vê só as próprias presenças (aba Presenças) e a Config com a conta.
 const soConsulta = () => Store.papel === 'leitor';
 const ABAS_CONSULTA = ['presencas', 'config'];
 function podeEditar() {
@@ -297,9 +299,9 @@ function exigirAdmin() {
   if (!souAdmin()) { toast('Só um administrador pode fazer isso.'); return false; }
   return true;
 }
-function gravarItem(col, obj, atraso = 0) { S[col][obj.id] = obj; mudou(); persistir(col, obj.id, atraso); }
-function apagarItem(col, id) { delete S[col][id]; mudou(); persistir(col, id, 0); }
-function gravarConfig(cfg) { S.config = { ...CFG_PADRAO, ...cfg }; mudou(); persistir('config', 'empresa', 0); }
+function gravarItem(col, obj, atraso = 0) { S[col][obj.id] = obj; mudou(); persistir(col, obj.id, atraso); agendarPublicos(); }
+function apagarItem(col, id) { delete S[col][id]; mudou(); persistir(col, id, 0); agendarPublicos(); }
+function gravarConfig(cfg) { S.config = { ...CFG_PADRAO, ...cfg }; mudou(); persistir('config', 'empresa', 0); agendarPublicos(); }
 const chave = (col, id) => (col === 'config' ? 'config/empresa' : col + '/' + id);
 const partes = key => { const i = key.indexOf('/'); return [key.slice(0, i), key.slice(i + 1)]; };
 const refDoc = (col, id) => (col === 'config' ? FB.doc(Store.db, 'config', 'empresa') : FB.doc(Store.db, col, id));
@@ -374,6 +376,7 @@ function enviar(key) {
   REMOTO.delete(key);
   const ref = refDoc(col, id);
   let p = null;
+  if (!(remoto === null && antes && novo)) apagarLinkAntigo(col, antes, novo);
   if (!novo) {
     if (antes !== null && remoto !== null) p = FB.deleteDoc(ref);
     BASE.set(key, null);
@@ -460,7 +463,7 @@ function iniciarDados() {
     if (!snap.metadata.fromCache) Store.nuvem[k] = true;
     if (Store.erroAssin) { Store.erroAssin = ''; renderAvisos(); }
     if (!Store.carregado && ['config', ...COLS].every(x => Store.recebido[x])) {
-      Store.carregado = true; mudou(); render(); restaurarModal();
+      Store.carregado = true; mudou(); render(); restaurarModal(); agendarPublicos();
     } else if (!jaNuvem && tudoDaNuvem()) agendarRender(); // a nuvem respondeu: sai do "Carregando" se o aparelho estava vazio
     atualizarStatus();
   };
@@ -514,6 +517,7 @@ async function gravarLote(ops, aoProgresso) {
     const local = estadoLocal(col, id);
     const ref = refDoc(col, id);
     let p;
+    apagarLinkAntigo(col, BASE.get(key), local);
     if (local) { const n = paraNuvem(col, local); p = FB.setDoc(ref, n); BASE.set(key, n); }
     else { p = FB.deleteDoc(ref); BASE.set(key, null); }
     LOTE.delete(key);
@@ -522,6 +526,7 @@ async function gravarLote(ops, aoProgresso) {
     if (i % 25 === 24) { if (aoProgresso) aoProgresso(i + 1, ops.length); await espera(0); }
   }
   if (aoProgresso) aoProgresso(ops.length, ops.length);
+  agendarPublicos();
   atualizarStatus();
   // Espera a nuvem confirmar por alguns segundos; sem internet, fica salvo no aparelho e segue depois.
   const confirmou = await Promise.race([Promise.all(proms).then(() => true), espera(6000).then(() => false)]);
@@ -544,6 +549,7 @@ function iniciarFirebase() {
     let cache;
     try { cache = FB.persistentLocalCache({ tabManager: FB.persistentMultipleTabManager() }); } catch (e) { cache = FB.memoryLocalCache(); }
     Store.db = FB.initializeFirestore(app, { localCache: cache, ignoreUndefinedProperties: true });
+    if (Store.fase === 'publico') iniciarPublico();
   } catch (e) {
     console.error(e);
     Store.fase = 'erro'; Store.erroMsg = 'A configuração do Firebase (firebase-config.js) não foi aceita: ' + ((e && e.message) || e); render(); return;
@@ -552,12 +558,17 @@ function iniciarFirebase() {
 }
 function aoMudarUsuario(u) {
   if (Store.saindo) return; // a página vai recarregar
+  if (Store.fase === 'publico') { if (!u) lembrarLink(Store.pubToken); return; } // aberto por um link de presenças
   if (Store.unsubMembro) { try { Store.unsubMembro(); } catch (e) { /* ignora */ } Store.unsubMembro = null; }
   limparDados();
   Store.user = u || null; Store.papel = ''; Store.tentouDono = false;
   Store.email = u && u.email ? u.email.toLowerCase() : '';
   Store.nome = (u && u.displayName) || '';
-  if (!u) { Store.fase = 'entrar'; render(); return; }
+  if (!u) {
+    const lembrado = linkLembrado(); // celular de quem recebeu o link: o ícone da tela inicial abre as presenças
+    if (lembrado) { Store.pubToken = lembrado; Store.fase = 'publico'; iniciarPublico(); render(); return; }
+    Store.fase = 'entrar'; render(); return;
+  }
   if (!u.emailVerified) { Store.fase = 'verificar'; render(); return; }
   Store.fase = 'conectando'; render();
   vigiarMembro();
@@ -579,6 +590,8 @@ function vigiarMembro() {
     const papel = PAPEIS[m.papel] ? m.papel : 'leitor';
     const antes = Store.papel;
     Store.papel = papel;
+    const pid = typeof m.pessoaId === 'string' ? m.pessoaId : '';
+    if (pid !== Store.pessoaId) { Store.pessoaId = pid; if (Store.fase === 'ok' && antes === papel) agendarRender(); }
     if (Store.fase !== 'ok') {
       Store.fase = 'ok';
       iniciarDados(); render();
@@ -697,7 +710,7 @@ function normalizarBackup(d) {
     inicio: ehData(o.inicio) ? o.inicio : '', status: STATUS_OBRA[o.status] ? o.status : 'andamento', ...ex(o) }));
   const pessoas = lista('pessoas').filter(p => p && typeof p === 'object' && p.nome).map(p => ({
     id: fixId(p.id, 'p'), nome: txt(p.nome, 120), funcao: txt(p.funcao, 80), telefone: txt(p.telefone, 40),
-    pixTipo: PIX_TIPOS.includes(p.pixTipo) ? p.pixTipo : '', pixChave: txt(p.pixChave, 140), ...ex(p) }));
+    pixTipo: PIX_TIPOS.includes(p.pixTipo) ? p.pixTipo : '', pixChave: txt(p.pixChave, 140), ...(tokenOk(p.link) ? { link: p.link } : {}), ...ex(p) }));
   const vinculos = lista('vinculos').filter(v => v && typeof v === 'object' && MOD[v.modalidade] && ehComp(v.comp)).map(v => limparVinculo(v, fixId));
   const c = d.config && typeof d.config === 'object' ? d.config : null;
   const config = c ? { ...CFG_PADRAO, empresa: txt(c.empresa, 80) || CFG_PADRAO.empresa, telefone: txt(c.telefone, 40), documento: txt(c.documento, 40),
@@ -846,7 +859,7 @@ function renderAvisos() {
   if (Store.atualizacao) add('versao', 'Há uma versão nova do app pronta para usar.', 'Versão nova do app.', 'Atualizar', 'atualizar-app', { info: true, fixo: true });
   if (Store.fase === 'ok') {
     if (!Store.online) add('offline', 'Sem internet: pode continuar lançando. Tudo fica salvo neste aparelho e vai para a nuvem quando a conexão voltar.', 'Sem internet: segue salvando no aparelho.', '', '', { info: true });
-    if (Store.papel === 'leitor') add('leitor', 'Seu acesso é só de consulta: você vê o calendário de presenças da equipe, sem alterar nada.', 'Acesso só de consulta.', '', '', { info: true });
+    if (Store.papel === 'leitor') add('leitor', 'Seu acesso é só de consulta: você vê o calendário das suas presenças, sem alterar nada.', 'Acesso só de consulta.', '', '', { info: true });
     if (Store.somenteLeitura || Store.erroGrav === 'permissao') add('ro', 'O Firebase recusou a última alteração por falta de permissão. Seu acesso pode ter mudado: fale com o administrador.', 'Sem permissão para salvar.', '', '');
     else if (Store.erroGrav === 'cota') add('cota', 'O limite diário do plano gratuito do Firebase foi atingido. Alterações podem não ter sido salvas; tente de novo mais tarde e faça um backup.', 'Limite diário do Firebase atingido.', 'Fazer backup', 'bk-exportar');
     else if (Store.erroGrav) add('grav', 'Não foi possível salvar a última alteração na nuvem. Confira a conexão e tente de novo; se continuar, faça um backup.', 'Falha ao salvar a última alteração.', 'Fazer backup', 'bk-exportar');
@@ -983,19 +996,24 @@ function equipeHTML() {
       ? `<select data-ch="membro-papel" data-email="${esc(m.email)}" aria-label="Acesso de ${esc(m.email)}">${Object.entries(PAPEIS).map(([k, l]) => `<option value="${k}"${m.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`
       : `<span class="badge ${m.papel === 'admin' ? 'quitado' : 'sem'}">${esc(PAPEIS[m.papel] || PAPEIS.leitor)}</span>`;
     const ult = dataHoraTS(m.ultimoAcesso);
-    return `<li><div class="eq-n"><strong>${esc(m.nome || m.email.split('@')[0])}${eu ? ' (você)' : ''}</strong><span class="muted small">${esc(m.email)} · ${ult ? 'último acesso ' + esc(ult) : 'ainda não entrou'}</span></div>
+    // Só consulta: de quem são as presenças que essa conta vê
+    const pes = m.papel !== 'leitor' ? '' : admin
+      ? `<label class="eq-pes small"><span>Vê as presenças de</span><select data-ch="membro-pessoa" data-email="${esc(m.email)}" aria-label="Presenças que ${esc(m.email)} vê">${opcoesPessoas(m.pessoaId, 'Ninguém ainda: escolher')}</select></label>`
+      : `<span class="muted small">Vê as presenças de ${esc(m.pessoaId && S.pessoas[m.pessoaId] ? S.pessoas[m.pessoaId].nome : 'ninguém ainda')}</span>`;
+    return `<li><div class="eq-n"><strong>${esc(m.nome || m.email.split('@')[0])}${eu ? ' (você)' : ''}</strong><span class="muted small">${esc(m.email)} · ${ult ? 'último acesso ' + esc(ult) : 'ainda não entrou'}</span>${pes}</div>
       <div class="eq-a">${papel}${admin && !eu ? `<button type="button" class="icon-btn" data-act="membro-remover" data-email="${esc(m.email)}" aria-label="Tirar o acesso de ${esc(m.email)}">${ic('trash')}</button>` : ''}</div></li>`;
   };
   const form = admin ? `<form data-form="membro" class="eq-form" novalidate>
       <h3>Liberar uma pessoa</h3>
       <div class="row2"><label class="fld"><span>E-mail da pessoa</span><input type="email" name="email" id="eq-email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="nome@exemplo.com" required></label>
-      <label class="fld"><span>Acesso</span><select name="papel" id="eq-papel"><option value="editor">Editor: lança e edita</option><option value="leitor">Só consulta: vê só as presenças</option><option value="admin">Administrador: tudo e libera pessoas</option></select></label></div>
+      <label class="fld"><span>Acesso</span><select name="papel" id="eq-papel"><option value="editor">Editor: lança e edita</option><option value="leitor">Só consulta: vê só as próprias presenças</option><option value="admin">Administrador: tudo e libera pessoas</option></select></label></div>
+      <label class="fld"><span>Se for Só consulta: de quem são as presenças</span><select name="pessoa" id="eq-pessoa">${opcoesPessoas('', 'Escolher depois')}</select></label>
       <p class="err-msg" id="eq-err" role="alert"></p>
       <button type="submit" class="btn pri">${ic('plus')} Liberar acesso</button>
       <p class="small muted" style="margin-top:10px">Depois de liberar, mande o link do app. A pessoa toca em “Criar conta” com esse mesmo e-mail e confirma pelo link que chega no e-mail.</p>
     </form>` : '';
   return `<section class="card" id="equipe"><h2>Equipe</h2>
-    <p class="muted small" style="margin-bottom:10px">Todos daqui veem os mesmos dados. Seu acesso: <strong>${esc(PAPEIS[Store.papel] || '')}</strong> (${esc(PAPEIS_DESC[Store.papel] || '')}).</p>
+    <p class="muted small" style="margin-bottom:10px">Administradores e editores veem todos os dados; quem é Só consulta vê só as próprias presenças. Seu acesso: <strong>${esc(PAPEIS[Store.papel] || '')}</strong> (${esc(PAPEIS_DESC[Store.papel] || '')}).</p>
     ${lista.length ? `<ul class="eq-list">${lista.map(linha).join('')}</ul>` : '<p class="muted small">Carregando a equipe…</p>'}
     ${form}
     <div class="btn-row" style="margin-top:12px"><button type="button" class="btn" data-act="copiar-link">${ic('copy')} Copiar link do app</button><button type="button" class="btn" data-act="convite-whatsapp">${ic('chat')} Convidar pelo WhatsApp</button></div>
@@ -1013,6 +1031,7 @@ async function adicionarMembro(f) {
   if (!exigirAdmin()) return;
   const campo = f.elements.email;
   const email = campo.value.trim().toLowerCase(), papel = f.elements.papel.value;
+  const pessoaId = papel === 'leitor' && S.pessoas[f.elements.pessoa.value] ? f.elements.pessoa.value : '';
   const out = $('#eq-err');
   campo.removeAttribute('aria-invalid');
   if (!emailOk(email)) { out.textContent = 'Informe um e-mail válido.'; campo.setAttribute('aria-invalid', 'true'); campo.focus(); return; }
@@ -1020,10 +1039,22 @@ async function adicionarMembro(f) {
   out.textContent = '';
   const ref = FB.doc(Store.db, 'membros', email);
   const existe = Store.membros[email];
-  acompanhar(existe ? FB.updateDoc(ref, { papel }) : FB.setDoc(ref, { email, nome: '', papel, criadoEm: FB.serverTimestamp(), criadoPor: Store.email }));
+  const extra = pessoaId ? { pessoaId } : {};
+  acompanhar(existe ? FB.updateDoc(ref, { papel, ...extra }) : FB.setDoc(ref, { email, nome: '', papel, ...extra, criadoEm: FB.serverTimestamp(), criadoPor: Store.email }));
   f.reset();
-  delete VSUJO['eq-email']; delete VSUJO['eq-papel'];
-  toast(existe ? `Acesso de ${email} mudou para ${PAPEIS[papel]}.` : `${email} liberado (${PAPEIS[papel]}). Agora mande o link do app.`);
+  delete VSUJO['eq-email']; delete VSUJO['eq-papel']; delete VSUJO['eq-pessoa'];
+  const falta = papel === 'leitor' && !pessoaId ? ' Falta escolher de quem são as presenças, na lista acima.' : '';
+  toast((existe ? `Acesso de ${email} mudou para ${PAPEIS[papel]}.` : `${email} liberado (${PAPEIS[papel]}). Agora mande o link do app.`) + falta);
+}
+function opcoesPessoas(sel, vazio) {
+  return `<option value="">${esc(vazio)}</option>` + pessoasOrdenadas().map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.nome)}</option>`).join('');
+}
+function mudarPessoaMembro(email, pessoaId, el) {
+  const m = Store.membros[email];
+  if (!m || !exigirAdmin()) { if (el && m) el.value = m.pessoaId || ''; return; }
+  const pid = S.pessoas[pessoaId] ? pessoaId : '';
+  acompanhar(FB.updateDoc(FB.doc(Store.db, 'membros', email), { pessoaId: pid }));
+  toast(pid ? `${m.nome || email} agora vê as presenças de ${S.pessoas[pid].nome}.` : `${m.nome || email} não vê presenças de ninguém.`);
 }
 function mudarPapel(email, papel, el) {
   const m = Store.membros[email];
@@ -1123,6 +1154,13 @@ function aplicarSujos() {
 
 let rotaAnterior = '';
 function render() {
+  if (Store.fase === 'publico') {
+    document.body.classList.add('acesso');
+    $('#view').innerHTML = vPublico();
+    renderAvisos();
+    if (rotaAnterior !== 'publico') { rotaAnterior = 'publico'; window.scrollTo(0, 0); }
+    return;
+  }
   const noApp = Store.fase === 'ok';
   document.body.classList.toggle('acesso', !noApp);
   if (!noApp) {
@@ -1644,10 +1682,14 @@ function vConfig() {
 }
 
 /* ============================================================
-   Painel de presenças (aba Presenças: a tela de quem é "Só consulta")
-   Só leitura: calendário colorido de cada pessoa no mês, por obra, sem valores.
+   Painel de presenças (aba Presenças)
+   Só leitura: calendário colorido do mês, por obra, sem valores.
+   - Só consulta: só as presenças da pessoa ligada à conta (membros/{email}.pessoaId).
+   - Administrador e editor (por #presencas): toda a equipe, com filtro por obra e busca.
+   - Link das presenças (#ver-…): a mesma tela de uma pessoa, sem login (vPublico).
    ============================================================ */
 const PRES_COR = { '1': ['v1', 'dia inteiro'], '0.5': ['v05', 'meio período'], '0': ['v0', 'falta'] };
+const LEGENDA_PRES = '<div class="legend legend-p small" aria-label="Legenda das cores"><span><i class="lg v1"></i>Dia inteiro</span><span><i class="lg v05"></i>Meio período</span><span><i class="lg v0"></i>Falta</span><span><i class="lg"></i>Sem registro</span><span><i class="lg ob"></i>Com observação</span></div>';
 function presVincs() {
   const q = norm(UI.presQ);
   return vincsDaComp(UI.comp)
@@ -1656,6 +1698,7 @@ function presVincs() {
 }
 function vPresencas() {
   if (!Store.carregado && !temDados()) return vCarregando();
+  if (soConsulta()) return vMinhasPresencas();
   const doMes = vincsDaComp(UI.comp);
   const obrasMes = obrasOrdenadas().filter(o => doMes.some(v => v.obraId === o.id));
   if (UI.presObra && !obrasMes.some(o => o.id === UI.presObra)) UI.presObra = '';
@@ -1665,39 +1708,62 @@ function vPresencas() {
       <label class="fld"><span>Obra</span><select id="pres-obra" data-ch="pres-obra">${opc}</select></label>
       <label class="fld"><span>Pessoa</span><input class="inp" type="search" id="pres-q" data-in="presq" value="${esc(UI.presQ)}" placeholder="Buscar pelo nome" autocomplete="off"></label>
     </div>
-    <div class="legend legend-p small" aria-label="Legenda das cores"><span><i class="lg v1"></i>Dia inteiro</span><span><i class="lg v05"></i>Meio período</span><span><i class="lg v0"></i>Falta</span><span><i class="lg"></i>Sem registro</span><span><i class="lg ob"></i>Com observação</span></div>
+    ${LEGENDA_PRES}
     <div id="pres-res">${presResHTML()}</div>`
     : `<div class="card empty"><p><strong>Nenhuma presença em ${fmtComp(UI.comp)}.</strong></p><p class="muted small">Ninguém foi colocado em obra neste mês. Use o mês no topo da tela para ver outro mês.</p></div>`}
   </div>`;
 }
+/* Só consulta: as presenças da própria pessoa, uma caixa por obra. */
+function vMinhasPresencas() {
+  const pe = S.pessoas[Store.pessoaId];
+  if (!pe) return `<div class="wrap pt pres-painel"><h1 class="pg">Suas presenças</h1><div class="card empty"><p><strong>Falta ligar o seu acesso ao seu nome.</strong></p>
+    <p class="muted small">Peça ao administrador: em Config › Equipe, ao lado do seu e-mail, ele escolhe o seu nome no cadastro. Assim que ele escolher, suas presenças aparecem aqui sozinhas.</p></div></div>`;
+  const itens = vincsDaComp(UI.comp).filter(v => v.pessoaId === pe.id)
+    .sort((a, b) => cmpTxt(nomeObra(a.obraId), nomeObra(b.obraId)))
+    .map(v => ({ id: v.id, comp: v.comp, titulo: nomeObra(v.obraId), sub: v.funcao || pe.funcao || '', presencas: v.presencas }));
+  return `<div class="wrap pt pres-painel">${pessoaPainelHTML(pe.nome, UI.comp, itens, '', 'Use o mês no topo da tela para ver outro mês.')}</div>`;
+}
+/* Tela de uma pessoa (Só consulta e link): título, mês, legenda, resumo e uma caixa por obra. */
+function pessoaPainelHTML(nome, comp, itens, nav, dicaMes) {
+  return `<h1 class="pg pres-nome">Presenças de ${esc(nome)}</h1>
+    ${nav || `<p class="pres-mes-l muted">${esc(compLongo(comp))}</p>`}
+    ${itens.length ? `${LEGENDA_PRES}${resumoPresHTML(itens, false)}
+      <div class="pres-grid">${itens.map(cartaoPresHTML).join('')}</div>`
+    : `<div class="card empty"><p><strong>Nenhum dia registrado em ${fmtComp(comp)}.</strong></p><p class="muted small">${esc(dicaMes)}</p></div>`}`;
+}
+function resumoPresHTML(itens, nPessoas) {
+  let inteiros = 0, meios = 0, faltas = 0;
+  for (const it of itens) for (const x of presencasOrdenadas(it)) { if (x.p === 1) inteiros++; else if (x.p === 0.5) meios++; else faltas++; }
+  const tile = (cls, rot, val) => `<div class="pres-tile ${cls}"><span>${rot}</span><strong class="num">${val}</strong></div>`;
+  return `<div class="pres-resumo">
+      ${nPessoas === false ? '' : tile('', plural(nPessoas, 'Pessoa', 'Pessoas'), nPessoas)}${tile('', 'Dias trabalhados', numBR(inteiros + meios * 0.5))}
+      ${tile('v1', 'Dias inteiros', inteiros)}${tile('v05', 'Meios períodos', meios)}${tile('v0', 'Faltas', faltas)}
+    </div>`;
+}
 function presResHTML() {
   const vs = presVincs();
   if (!vs.length) return `<div class="card empty"><p>Ninguém encontrado com esse filtro em ${fmtComp(UI.comp)}.</p></div>`;
-  let inteiros = 0, meios = 0, faltas = 0;
-  for (const v of vs) { const c = calc(v); inteiros += c.inteiros; meios += c.meios; faltas += c.faltas; }
   const pessoas = new Set(vs.map(v => v.pessoaId)).size;
-  const dias = inteiros + meios * 0.5;
-  const tile = (cls, rot, val) => `<div class="pres-tile ${cls}"><span>${rot}</span><strong class="num">${val}</strong></div>`;
   const grupos = obrasOrdenadas().map(o => [o, vs.filter(v => v.obraId === o.id).sort(porNomePessoa)]).filter(([, l]) => l.length);
   const soltos = vs.filter(v => !S.obras[v.obraId]).sort(porNomePessoa);
   if (soltos.length) grupos.push([{ id: '', nome: '(obra removida)' }, soltos]);
-  return `<div class="pres-resumo">
-      ${tile('', plural(pessoas, 'Pessoa', 'Pessoas'), pessoas)}${tile('', 'Dias trabalhados', numBR(dias))}
-      ${tile('v1', 'Dias inteiros', inteiros)}${tile('v05', 'Meios períodos', meios)}${tile('v0', 'Faltas', faltas)}
-    </div>
-    ${grupos.map(([o, l]) => `<section class="pres-obra" aria-label="${esc(o.nome)}"><h2>${esc(o.nome)}</h2><div class="pres-grid">${l.map(presCartaoHTML).join('')}</div></section>`).join('')}`;
+  const item = v => { const pe = S.pessoas[v.pessoaId] || {}; return { id: v.id, comp: v.comp, titulo: pe.nome || '(pessoa removida)', sub: v.funcao || pe.funcao || '', presencas: v.presencas }; };
+  return `${resumoPresHTML(vs, pessoas)}
+    ${grupos.map(([o, l]) => `<section class="pres-obra" aria-label="${esc(o.nome)}"><h2>${esc(o.nome)}</h2><div class="pres-grid">${l.map(v => cartaoPresHTML(item(v))).join('')}</div></section>`).join('')}`;
 }
-function presCartaoHTML(v) {
-  const c = calc(v);
-  const pe = S.pessoas[v.pessoaId] || {};
-  const nome = pe.nome || '(pessoa removida)';
-  const comObs = c.pres.filter(x => x.obs);
-  return `<article class="card pres-card" data-pres-v="${esc(v.id)}">
-    <header><h3>${esc(nome)}</h3>${v.funcao || pe.funcao ? `<p class="muted small">${esc(v.funcao || pe.funcao)}</p>` : ''}</header>
-    <p class="pres-cont"><strong class="num">${numBR(c.dias)} ${plural(c.dias, 'dia', 'dias')}</strong> <span class="muted small">${c.inteiros} ${plural(c.inteiros, 'inteiro', 'inteiros')} · ${c.meios} ${plural(c.meios, 'meio', 'meios')} · ${c.faltas} ${plural(c.faltas, 'falta', 'faltas')}</span></p>
-    ${calLeituraHTML(v, nome)}
+/* Caixa com o calendário de um vínculo: { id, comp, titulo, sub, presencas }. */
+function cartaoPresHTML(it) {
+  const pres = presencasOrdenadas(it);
+  let inteiros = 0, meios = 0, faltas = 0;
+  for (const x of pres) { if (x.p === 1) inteiros++; else if (x.p === 0.5) meios++; else faltas++; }
+  const dias = inteiros + meios * 0.5;
+  const comObs = pres.filter(x => x.obs);
+  return `<article class="card pres-card" data-pres-v="${esc(it.id)}">
+    <header><h3>${esc(it.titulo)}</h3>${it.sub ? `<p class="muted small">${esc(it.sub)}</p>` : ''}</header>
+    <p class="pres-cont"><strong class="num">${numBR(dias)} ${plural(dias, 'dia', 'dias')}</strong> <span class="muted small">${inteiros} ${plural(inteiros, 'inteiro', 'inteiros')} · ${meios} ${plural(meios, 'meio', 'meios')} · ${faltas} ${plural(faltas, 'falta', 'faltas')}</span></p>
+    ${calLeituraHTML(it, it.titulo)}
     ${comObs.length ? `<ul class="obs-list small" aria-label="Observações">${comObs.map(x => `<li><strong>${fmtDM(x.data)}</strong> (${DOW_C[dow(x.data)]}) · ${TURNO[String(x.p)]} — ${esc(x.obs)}</li>`).join('')}</ul>` : ''}
-    ${c.pres.length ? '' : '<p class="muted small">Nenhum dia marcado ainda neste mês.</p>'}
+    ${pres.length ? '' : '<p class="muted small">Nenhum dia marcado ainda neste mês.</p>'}
   </article>`;
 }
 function calLeituraHTML(v, nome) {
@@ -1713,6 +1779,175 @@ function calLeituraHTML(v, nome) {
     h += `<span class="${cls}" data-d="${s}" title="${esc(fmtDM(s) + ': ' + txt)}">${d}<span class="sr">, ${esc(txt)}</span></span>`;
   }
   return `<div class="cal pcal" role="group" aria-label="${esc(`Presenças de ${nome} em ${compLongo(v.comp)}`)}">${h}</div>`;
+}
+
+/* ============================================================
+   Link das presenças: a pessoa vê o próprio calendário sem entrar no app
+   publico/{codigo} guarda só nome, obras e dias (sem valores). O código tem 24 letras e
+   números aleatórios e só existe no link (#ver-<nome>-<codigo>); as regras deixam qualquer
+   um ler um documento pelo código, mas não listar. Administradores e editores mantêm o
+   documento atualizado: depois de cada alteração feita no aparelho deles, o app refaz o
+   conteúdo de cada pessoa com link e grava se mudou (sincronizarPublicos).
+   ============================================================ */
+const TOKEN_OK = /^[A-Za-z0-9]{24}$/;
+const tokenOk = t => typeof t === 'string' && TOKEN_OK.test(t);
+function novoToken() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return Array.from(b, x => c[x % c.length]).join('');
+}
+function tokenDoHash() {
+  let h = '';
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
+  const m = /^ver-(?:.*-)?([A-Za-z0-9]{24})$/.exec(h);
+  return m ? m[1] : '';
+}
+const urlLinkPessoa = p => `${urlApp()}#ver-${slug(p.nome)}-${p.link}`;
+// No celular de quem recebeu o link (sem conta), o app lembra o link: o ícone da tela inicial abre as presenças.
+const LS_LINK = 'herbas-diarias:link';
+function lembrarLink(t) { try { if (tokenOk(t)) localStorage.setItem(LS_LINK, t); } catch (e) { /* ignora */ } }
+function linkLembrado() { try { const t = localStorage.getItem(LS_LINK); return tokenOk(t) ? t : ''; } catch (e) { return ''; } }
+function esquecerLink() { try { localStorage.removeItem(LS_LINK); } catch (e) { /* ignora */ } }
+
+function presLimpa(pres) {
+  const o = {};
+  for (const [d, e] of Object.entries(pres || {})) {
+    if (!ehData(d) || !e || !(e.p === 1 || e.p === 0.5 || e.p === 0)) continue;
+    o[d] = e.obs ? { p: e.p, obs: String(e.obs).slice(0, 140) } : { p: e.p };
+  }
+  return o;
+}
+function conteudoPublico(p) {
+  const vs = Object.values(S.vinculos).filter(v => v.pessoaId === p.id && ehComp(v.comp));
+  const comps = [...new Set(vs.map(v => v.comp))].sort().reverse().slice(0, 24); // até 2 anos
+  const meses = {};
+  for (const c of comps) {
+    meses[c] = vs.filter(v => v.comp === c)
+      .sort((a, b) => cmpTxt(nomeObra(a.obraId), nomeObra(b.obraId)) || cmpTxt(a.id, b.id))
+      .map(v => ({ obra: nomeObra(v.obraId), funcao: v.funcao || p.funcao || '', presencas: presLimpa(v.presencas) }));
+  }
+  return { nome: p.nome, funcao: p.funcao || '', empresa: S.config.empresa || APP, meses };
+}
+const PUB_ULT = new Map(); // código → o que este aparelho sabe que está na nuvem
+let pubTimer = 0, pubRodando = false, pubDeNovo = false;
+function agendarPublicos() { clearTimeout(pubTimer); pubTimer = setTimeout(sincronizarPublicos, 1500); }
+const podePublicar = () => Store.fase === 'ok' && Store.carregado && !!Store.db && (Store.papel === 'admin' || Store.papel === 'editor') && !Store.somenteLeitura && !Store.pubSemRegra;
+async function sincronizarPublicos() {
+  if (pubRodando) { pubDeNovo = true; return; }
+  if (!podePublicar()) return;
+  pubRodando = true;
+  try {
+    for (const p of Object.values(S.pessoas)) {
+      if (!tokenOk(p.link) || !podePublicar()) continue;
+      const dados = conteudoPublico(p);
+      const ref = FB.doc(Store.db, 'publico', p.link);
+      if (!PUB_ULT.has(p.link)) {
+        try {
+          const sn = await FB.getDoc(ref);
+          if (sn.exists()) { const { atualizado, ...resto } = sn.data(); PUB_ULT.set(p.link, resto); }
+        } catch (e) { /* sem internet: grava assim mesmo */ }
+      }
+      if (igual(PUB_ULT.get(p.link), dados)) continue;
+      PUB_ULT.set(p.link, dados);
+      gravarPublico(ref, { ...dados, atualizado: agoraTxt() }, p.link);
+    }
+  } finally {
+    pubRodando = false;
+    if (pubDeNovo) { pubDeNovo = false; agendarPublicos(); }
+  }
+}
+function gravarPublico(ref, dados, token) {
+  Store.pend++; atualizarStatus();
+  FB.setDoc(ref, dados)
+    .then(() => { Store.ultimoSalvo = Date.now(); }, e => erroPublico(e, token))
+    .finally(() => { Store.pend = Math.max(0, Store.pend - 1); atualizarStatus(); });
+}
+function erroPublico(e, token) {
+  if (token) PUB_ULT.delete(token);
+  const code = String((e && e.code) || '').replace(/^firestore\//, '');
+  console.warn('link das presenças', e);
+  if (code === 'permission-denied' && !Store.pubSemRegra) {
+    Store.pubSemRegra = true; // não insiste: as regras publicadas ainda não têm publico/{codigo}
+    toast('O link das presenças não pôde ser salvo: falta publicar as regras novas do Firestore (docs/CONFIGURAR.md, passo 3).');
+  }
+}
+/* Pessoa excluída ou com o link trocado/desativado: o documento do link antigo sai da nuvem. */
+function apagarLinkAntigo(col, antes, novo) {
+  if (col !== 'pessoas' || !antes || !tokenOk(antes.link) || (novo && novo.link === antes.link)) return;
+  PUB_ULT.delete(antes.link);
+  if (!Store.db || Store.pubSemRegra) return;
+  FB.deleteDoc(FB.doc(Store.db, 'publico', antes.link)).catch(e => erroPublico(e, ''));
+}
+
+/* Na ficha da pessoa (Cadastros › Pessoas › Editar), só para administradores. */
+function linkPessoaHTML(p) {
+  const tem = tokenOk(p.link);
+  return `<h3>Link das presenças</h3>
+    <p class="small muted">${tem ? 'Quem abrir este link vê o calendário de presenças desta pessoa, sem precisar de conta no app. Não aparece nenhum valor.'
+      : 'Crie um link para esta pessoa ver o próprio calendário de presenças sem precisar de conta no app. Não aparece nenhum valor.'}</p>
+    ${tem ? `<p class="pe-url small">${esc(urlLinkPessoa(p))}</p>` : ''}
+    <div class="btn-row">${tem
+      ? `<button type="button" class="btn pri" data-act="pub-copiar" data-id="${esc(p.id)}">${ic('copy')} Copiar link</button><button type="button" class="btn acc" data-act="pub-whats" data-id="${esc(p.id)}">${ic('chat')} Enviar pelo WhatsApp</button><button type="button" class="btn" data-act="pub-desativar" data-id="${esc(p.id)}">${ic('trash')} Desativar link</button>`
+      : `<button type="button" class="btn pri" data-act="pub-criar" data-id="${esc(p.id)}">${ic('plus')} Criar link das presenças</button>`}</div>`;
+}
+function atualizarSecaoLink(id) { const el = document.getElementById('pe-link'); const p = S.pessoas[id]; if (el && p) el.innerHTML = linkPessoaHTML(p); }
+function criarLinkPessoa(id) {
+  const p = S.pessoas[id];
+  if (!p || !exigirAdmin()) return;
+  if (!tokenOk(p.link)) gravarItem('pessoas', { ...p, link: novoToken() });
+  atualizarSecaoLink(id);
+  toast('Link criado. Agora é só copiar ou mandar pelo WhatsApp.');
+}
+async function desativarLinkPessoa(id) {
+  const p = S.pessoas[id];
+  if (!p || !tokenOk(p.link) || !exigirAdmin()) return;
+  const ok = await confirmar({ titulo: 'Desativar o link', msg: `O link das presenças de <strong>${esc(p.nome)}</strong> para de funcionar. Dá para criar outro depois, com outro endereço.`, ok: 'Desativar', perigo: true });
+  if (!ok || !exigirAdmin() || !S.pessoas[id]) return;
+  const { link, ...resto } = S.pessoas[id];
+  gravarItem('pessoas', resto);
+  atualizarSecaoLink(id);
+  toast('Link desativado.');
+}
+function enviarLinkPessoa(id) {
+  const p = S.pessoas[id];
+  if (!p || !tokenOk(p.link)) return;
+  const t = `Olá, ${p.nome.trim().split(/\s+/)[0]}! Neste link você acompanha os seus dias de trabalho (presenças) na ${S.config.empresa || APP}: ${urlLinkPessoa(p)}`;
+  window.open(linkWhatsApp(p.telefone, t), '_blank', 'noopener');
+}
+
+/* Quem abriu o link: lê só publico/{codigo}, sem login. */
+let pubIniciado = false;
+function iniciarPublico() {
+  if (Store.unsubPub || !Store.db) return;
+  if (!tokenOk(Store.pubToken)) { Store.pubPronto = true; render(); return; }
+  try {
+    Store.unsubPub = FB.onSnapshot(FB.doc(Store.db, 'publico', Store.pubToken), { includeMetadataChanges: true }, snap => {
+      const d = snap.exists() ? snap.data() : null;
+      if (!d && snap.metadata.fromCache && !Store.pubPronto) return; // espera a resposta da nuvem
+      Store.pub = d; Store.pubPronto = true; Store.pubErro = '';
+      render();
+    }, e => { console.error(e); Store.pubErro = String((e && e.code) || 'erro'); Store.pubPronto = true; render(); });
+  } catch (e) { console.error(e); Store.pubErro = 'erro'; Store.pubPronto = true; render(); }
+}
+function vPublico() {
+  const d = Store.pub;
+  const empresa = (d && d.empresa) || APP;
+  const topo = `<div class="pub-top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#dff1f7"/><path d="M7 20.5a9 9 0 0 1 18 0z" fill="#06222e"/><rect x="5" y="20.5" width="22" height="3.6" rx="1.8" fill="#ff2e7e"/><rect x="14.6" y="9" width="2.8" height="7" rx="1.2" fill="#dff1f7"/></svg><span>${esc(empresa)}</span></div>`;
+  const sair = `<div class="btn-row pub-sair"><button type="button" class="btn" data-act="pub-sair">Sou da equipe: entrar com e-mail e senha</button></div>`;
+  if (!Store.pubPronto) return `<div class="wrap pt pub-painel">${topo}<div class="card"><p>Carregando as presenças…</p><p class="muted small">Na primeira vez, o link precisa de internet.</p></div></div>`;
+  if (!d) return `<div class="wrap pt pub-painel">${topo}<div class="card empty"><p><strong>Este link não está ativo.</strong></p>
+    <p class="muted small">${Store.pubErro === 'unavailable' ? 'Sem internet no momento. Tente de novo quando a conexão voltar.' : 'Ele pode ter sido desativado ou estar incompleto. Peça um link novo a quem te enviou.'}</p></div>${sair}</div>`;
+  const meses = d.meses && typeof d.meses === 'object' ? d.meses : {};
+  const comps = Object.keys(meses).filter(ehComp).sort().reverse();
+  if (!pubIniciado) { pubIniciado = true; if (!Array.isArray(meses[UI.comp]) && comps.length) UI.comp = comps[0]; }
+  const opcs = [...new Set([...comps, UI.comp])].sort().reverse().map(c => `<option value="${c}"${c === UI.comp ? ' selected' : ''}>${esc(compLongo(c))}</option>`).join('');
+  const nav = `<div class="pub-nav" role="group" aria-label="Mês"><button type="button" class="icon-btn" data-act="pub-mes" data-k="-1" aria-label="Mês anterior">${ic('chevL')}</button><select data-ch="pub-comp" aria-label="Mês">${opcs}</select><button type="button" class="icon-btn" data-act="pub-mes" data-k="1" aria-label="Próximo mês">${ic('chevR')}</button></div>`;
+  const itens = (Array.isArray(meses[UI.comp]) ? meses[UI.comp] : []).filter(x => x && typeof x === 'object')
+    .map((x, i) => ({ id: 'pub-' + i, comp: UI.comp, titulo: String(x.obra || 'Obra'), sub: String(x.funcao || ''), presencas: x.presencas && typeof x.presencas === 'object' ? x.presencas : {} }));
+  return `<div class="wrap pt pres-painel pub-painel">${topo}${pessoaPainelHTML(String(d.nome || ''), UI.comp, itens, nav, 'Use as setas acima para ver outro mês.')}
+    <p class="small muted pub-rodape">${d.atualizado ? `Atualizado em ${esc(fmtData(String(d.atualizado).slice(0, 10)))} às ${esc(String(d.atualizado).slice(11, 16))}. ` : ''}Só para consulta: quem marca as presenças é a equipe da obra.</p>
+    ${sair}</div>`;
 }
 
 /* ============================================================
@@ -1831,7 +2066,8 @@ function abrirPessoa(id, est, aoSalvar) {
     <div class="row2"><label class="fld"><span>Tipo de chave PIX</span><select id="pe-pixtipo"><option value="">Sem PIX</option>${PIX_TIPOS.map(t => `<option value="${t}"${t === e.pixTipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="fld"><span>Chave PIX</span><input id="pe-pix" value="${esc(e.pixChave)}" maxlength="140" inputmode="${im(e.pixTipo)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <p class="err-msg" id="pe-err" role="alert"></p>
-  </form>`;
+  </form>
+  ${p && souAdmin() ? `<section class="pe-link" id="pe-link">${linkPessoaHTML(p)}</section>` : ''}`;
   const rodape = `${p ? `<button type="button" class="btn danger" data-del>${ic('trash')} Excluir</button><span class="sp"></span>` : ''}<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" form="f-pessoa" class="btn pri">${ic('check')} Salvar pessoa</button>`;
   abrirModal({ titulo: p ? 'Editar pessoa' : 'Nova pessoa', corpo, rodape, kind: aoSalvar ? '' : 'pessoa', args: { id: id || '' }, estado: e, fora: false, aoAbrir: m => {
     const q = s => $(s, m.el);
@@ -2693,6 +2929,7 @@ function rotear() {
   else if (['obras', 'cadastros', 'extrato', 'config', 'presencas'].includes(h)) UI.tab = h;
 }
 window.addEventListener('hashchange', () => {
+  if (Store.fase === 'publico' || tokenDoHash()) { location.reload(); return; } // link de presenças: começa do zero
   const h = location.hash.slice(1);
   if (hashIgnorar !== null && h === hashIgnorar) { hashIgnorar = null; return; }
   hashIgnorar = null;
@@ -2834,6 +3071,12 @@ const A = {
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
   },
   'membro-remover': el => removerMembro(el.dataset.email),
+  'pub-criar': el => criarLinkPessoa(el.dataset.id),
+  'pub-copiar': el => { const p = S.pessoas[el.dataset.id]; if (p && tokenOk(p.link)) copiar(urlLinkPessoa(p), 'Link'); },
+  'pub-whats': el => enviarLinkPessoa(el.dataset.id),
+  'pub-desativar': el => desativarLinkPessoa(el.dataset.id),
+  'pub-mes': el => { UI.comp = addMes(UI.comp, +el.dataset.k); render(); },
+  'pub-sair': () => { esquecerLink(); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignora */ } location.reload(); },
   'instalar': () => instalarApp(),
   'atualizar-app': () => atualizarApp()
 };
@@ -2841,6 +3084,8 @@ const CH = {
   'comp': el => setComp(el.value),
   'ver-senha': el => { for (const i of $$('#ac-senha, #ac-senha2')) i.type = el.checked ? 'text' : 'password'; },
   'membro-papel': el => mudarPapel(el.dataset.email, el.value, el),
+  'membro-pessoa': el => mudarPessoaMembro(el.dataset.email, el.value, el),
+  'pub-comp': el => { if (ehComp(el.value)) { UI.comp = el.value; render(); } },
   'turno': el => { if (definirPresenca(el.dataset.v, el.dataset.d, el.value === 'x' ? null : Number(el.value), 300)) avisarConflito(el.dataset.v, el.dataset.d); renderManter(); },
   'obs': el => {
     const v = S.vinculos[el.dataset.v], d = el.dataset.d;
@@ -2974,6 +3219,8 @@ function iniciar() {
   RESTAURAR = d.modal || null;
   VSUJO_REST = d.sujos && typeof d.sujos === 'object' && Object.keys(d.sujos).length ? { ...d.sujos } : null;
   if (ehIOS()) UI.share = true;
+  const tk = tokenDoHash();
+  if (tk) { Store.pubToken = tk; Store.fase = 'publico'; }
   rotear();
   render();
   iniciarFirebase();

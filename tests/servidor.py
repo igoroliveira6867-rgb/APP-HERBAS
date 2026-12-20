@@ -33,6 +33,7 @@ def leitor(u): return admin(u) or membro(u)
 def pode_ler(u, path):
     col, did = path.split('/', 1)
     if col == 'membros': return logado(u) and (did == u['email'] or leitor(u))
+    if col == 'publico': return True   # link das presenças: lê sem login (o real só deixa ler pelo código)
     return leitor(u)
 
 def pode_gravar(u, w, antes, depois):
@@ -45,6 +46,7 @@ def pode_gravar(u, w, antes, depois):
             return mudou <= {'nome', 'ultimoAcesso'}
         return False
     if col in ('config', 'obras', 'pessoas', 'vinculos'): return editor(u)
+    if col == 'publico': return editor(u) and (w['op'] == 'delete' or len(did) >= 20)
     return False
 
 # ---------------- aplicar gravações ----------------
