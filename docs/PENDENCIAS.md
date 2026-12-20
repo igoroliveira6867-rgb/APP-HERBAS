@@ -7,9 +7,12 @@
       https://igoroliveira6867-rgb.github.io/APP-HERBAS/.
 - [x] Projeto Firebase `app-herbas` criado e configuração do app da Web em `app/firebase-config.js`.
 - [x] E-mail do dono em `firebase/firestore.rules`.
-- [ ] Ligar o login por e-mail/senha (Authentication › Método de login).
-- [ ] Adicionar `igoroliveira6867-rgb.github.io` em Authentication › Domínios autorizados.
-- [ ] Criar o Firestore em `southamerica-east1` (modo produção) e publicar `firebase/firestore.rules`.
+- [x] Login por e-mail/senha ligado e `igoroliveira6867-rgb.github.io` nos domínios autorizados.
+- [x] Firestore criado (modo produção) e `firebase/firestore.rules` publicado pelo console.
+- [ ] Primeiro acesso da dona (mariaherbas60@gmail.com) no celular: criar a conta, confirmar o e-mail e
+      conferir que entra como Administrador. Se aparecer "Sem acesso aos dados", as regras publicadas não
+      são as deste repositório: cole de novo em Firestore Database › Regras › Publicar.
+- [ ] Liberar a equipe em Config › Equipe e instalar o app na tela inicial dos celulares.
 - [ ] Teste real: dono cria a conta e confirma o e-mail; libera um editor; os dois lançam no mesmo vínculo
       ao mesmo tempo, um deles sem internet; conferir que tudo se junta.
 - [ ] Importar o backup da versão do Claude, se houver dados lá.
