@@ -2,13 +2,14 @@
 
 ## Para colocar no ar (fazer primeiro)
 
-- [ ] Criar o projeto no Firebase, registrar o app da Web e colar a configuração em `app/firebase-config.js`.
-- [ ] Ligar o login por e-mail/senha (Authentication).
-- [ ] Criar o Firestore em `southamerica-east1` e publicar `firebase/firestore.rules` com o e-mail do dono.
 - [x] Código no repositório `igoroliveira6867-rgb/APP-HERBAS` (20/12/2026), testes do simulador passando.
-- [ ] Deixar o repositório público, ativar o Pages com origem "GitHub Actions", levar o código para a `main`
-      e conferir a primeira publicação em https://igoroliveira6867-rgb.github.io/APP-HERBAS/.
+- [x] Repositório público, Pages com origem "GitHub Actions" e publicação funcionando em
+      https://igoroliveira6867-rgb.github.io/APP-HERBAS/.
+- [x] Projeto Firebase `app-herbas` criado e configuração do app da Web em `app/firebase-config.js`.
+- [x] E-mail do dono em `firebase/firestore.rules`.
+- [ ] Ligar o login por e-mail/senha (Authentication › Método de login).
 - [ ] Adicionar `igoroliveira6867-rgb.github.io` em Authentication › Domínios autorizados.
+- [ ] Criar o Firestore em `southamerica-east1` (modo produção) e publicar `firebase/firestore.rules`.
 - [ ] Teste real: dono cria a conta e confirma o e-mail; libera um editor; os dois lançam no mesmo vínculo
       ao mesmo tempo, um deles sem internet; conferir que tudo se junta.
 - [ ] Importar o backup da versão do Claude, se houver dados lá.

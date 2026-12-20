@@ -4,15 +4,15 @@ rules_version = '2';
 // Publique com: npx firebase-tools deploy --only firestore:rules
 // (ou cole tudo isto em: console do Firebase › Firestore Database › Regras › Publicar).
 //
-// ANTES DE PUBLICAR: troque seu-email@exemplo.com (linha abaixo) pelo e-mail
-// do dono do app, tudo em letras minúsculas. Esse e-mail vira administrador
-// no primeiro acesso. As outras pessoas entram só depois que um administrador
-// liberar o e-mail delas em Config › Equipe, dentro do app.
+// Dono do app: o e-mail em emailDono() (abaixo), tudo em letras minúsculas.
+// Esse e-mail vira administrador no primeiro acesso. As outras pessoas entram
+// só depois que um administrador liberar o e-mail delas em Config › Equipe,
+// dentro do app.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function emailDono() { return 'seu-email@exemplo.com'; }
+    function emailDono() { return 'mariaherbas60@gmail.com'; }
 
     // Só contas com e-mail confirmado.
     function logado() {
